@@ -1,0 +1,39 @@
+{
+  "author": {
+    "name": "Jérôme Trebouclet (DevCom81)",
+    "email": "contact@devcom81.fr"
+  },
+  "build": {
+    "appId": "fr.devcom81.debianmya.electron",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "package.json"
+    ],
+    "linux": {
+      "category": "Utility",
+      "target": [
+        "deb",
+        "AppImage"
+      ],
+      "maintainer": "Jérôme Trebouclet <contact@devcom81.fr>",
+      "icon": "src/avatar.png"
+    },
+    "productName": "DebianMya"
+  },
+  "description": "Client de bureau Linux communautaire non officiel pour Muse, variante Electron",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "license": "MIT",
+  "main": "main.js",
+  "name": "debianmya-electron",
+  "scripts": {
+    "dist": "electron-builder --linux deb AppImage",
+    "start": "electron ."
+  },
+  "version": "0.1.0",
+  "homepage": "https://devcom81.fr"
+}

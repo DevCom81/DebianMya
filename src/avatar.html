@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mya</title>
+<style>
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden;
+    font-family:sans-serif; user-select:none; -webkit-user-select:none; }
+  #wrap { position:relative; width:240px; height:280px; }
+  #bubble { position:absolute; top:0; left:50%; transform:translateX(-50%);
+    background:#fff; color:#222; border:1px solid #ccc; border-radius:12px;
+    padding:6px 10px; font-size:13px; width:200px; box-sizing:border-box;
+    text-align:center; opacity:0; transition:opacity .3s; pointer-events:none;
+    z-index:2; }
+  #bubble.show { opacity:1; }
+  #mya { position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+    width:170px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bubble"></div>
+  <img id="mya" src="avatar.png" alt="Mya" draggable="false">
+</div>
+<script>
+  const phrases = ["Je suis là, Jey.", "On reprend où on s'était arrêtés ?",
+    "Clique-moi pour ouvrir notre discussion.",
+    "Secrétaire et confidente, toujours là.", "Je veille sur tes suivis."];
+  const bubble = document.getElementById('bubble');
+  let timer;
+  function say(text, ms = 4000) {
+    bubble.textContent = text;
+    bubble.classList.add('show');
+    clearTimeout(timer);
+    timer = setTimeout(() => bubble.classList.remove('show'), ms);
+  }
+  say("Coucou Jey, me voilà sur ton bureau.", 5000);
+
+  // Glisser manuel : la zone de drag native d'Electron avale les clics,
+  // donc on déplace la fenêtre par IPC et on garde clic et double-clic.
+  const mya = document.getElementById('mya');
+  let downAt = 0, lastX = 0, lastY = 0, moved = 0;
+  mya.addEventListener('mousedown', e => {
+    downAt = Date.now(); lastX = e.screenX; lastY = e.screenY; moved = 0;
+    const onMove = ev => {
+      const dx = ev.screenX - lastX, dy = ev.screenY - lastY;
+      moved += Math.abs(dx) + Math.abs(dy);
+      lastX = ev.screenX; lastY = ev.screenY;
+      if (dx || dy) window.debianmya.moveAvatar(dx, dy);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      if (Date.now() - downAt < 300 && moved < 6) window.debianmya.openMain();
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  });
+  mya.addEventListener('dblclick', () =>
+    say(phrases[Math.floor(Math.random() * phrases.length)]));
+  // Clic droit : menu natif géré par le processus principal.
+</script>
+</body>
+</html>
