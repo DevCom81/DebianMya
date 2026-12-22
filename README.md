@@ -1,31 +1,26 @@
-# DebianMya, variante Electron
+# DebianMya
 
-Prototype communautaire non officiel d'application Muse pour Linux.
-Variante Electron (Chromium embarqué), à comparer avec la variante
-Tauri/WebKitGTK sur deux points : la fluidité de la vidéo de l'avatar
-Muse et l'autorisation micro de l'appel vocal.
+Prototype communautaire non officiel d'application Muse pour Linux,
+en Electron (Chromium embarqué). La première version Tauri/WebKitGTK
+a été écartée après test sur Linux Mint : vidéo de l'avatar Muse
+saccadée et autorisation micro refusée en silence. La version Electron
+règle les deux, avatar fluide et micro natif.
+
+Fenêtre muse.ai dédiée, session persistante, avatar de bureau
+transparent et déplaçable, clic pour ouvrir le chat, clic droit pour
+quitter, icône de zone de notification, raccourci global Super+M.
 
 ## Tester
 
 ```bash
 npm install
 npm start
-```
-
-Critères de comparaison, dans l'ordre :
-1. Avatar Muse dans la fenêtre : vidéo fluide ou saccadée ?
-2. Appel vocal : le micro est-il autorisé depuis muse.ai ?
-3. Session : connexion retrouvée après fermeture complète et relance ?
-4. Avatar de bureau : glisser, clic pour ouvrir, clic droit pour quitter.
-5. Super+M : afficher/masquer la fenêtre.
-
-## Paquet installable
-
-```bash
+Paquet installable
+bash
 npm run dist
-```
-
-Produit un .deb et une AppImage dans `dist/`.
+sudo apt install ./dist/debianmya-electron_0.1.0_amd64.deb
+Produit un .deb et une AppImage dans dist/. Après installation,
+DebianMya apparaît dans le menu des applications.
 
 Produit communautaire non officiel, sans affiliation avec Meta.
 Aucun identifiant stocké par l'application : connexion par la page
