@@ -22,10 +22,9 @@
   <div id="bubble"></div>
   <img id="mya" src="avatar.png" alt="Mya" draggable="false">
 </div>
+<script src="avatar-config.js"></script>
 <script>
-  const phrases = ["Je suis là, Jey.", "On reprend où on s'était arrêtés ?",
-    "Clique-moi pour ouvrir notre discussion.",
-    "Secrétaire et confidente, toujours là.", "Je veille sur tes suivis."];
+  const phrases = window.DEBIANMYA_CONFIG.phrases;
   const bubble = document.getElementById('bubble');
   let timer;
   function say(text, ms = 4000) {
@@ -34,8 +33,8 @@
     clearTimeout(timer);
     timer = setTimeout(() => bubble.classList.remove('show'), ms);
   }
-  say("Coucou Jey, me voilà sur ton bureau.", 5000);
-
+  say(window.DEBIANMYA_CONFIG.greeting, 5000);
+  window.debianmya.onSay(text => say(text, 9000));
   // Glisser manuel : la zone de drag native d'Electron avale les clics,
   // donc on déplace la fenêtre par IPC et on garde clic et double-clic.
   const mya = document.getElementById('mya');

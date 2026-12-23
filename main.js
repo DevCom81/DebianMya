@@ -1,10 +1,7 @@
-// DebianMya, variante Electron (Chromium embarqué).
-// Raison d'être : comparer avec la variante Tauri/WebKitGTK sur les deux
-// points qui coincent sous Linux, la vidéo de l'avatar Muse (saccades de
-// rafraîchissement) et l'autorisation micro de l'appel vocal.
-// Même périmètre : fenêtre muse.ai, session persistante, avatar de bureau
-// transparent, tray, raccourci global Super+M. Aucun identifiant stocké
-// par l'application, connexion par la page officielle uniquement.
+// DebianMya, application Muse pour Linux (Electron, Chromium embarqué).
+// Fenêtre muse.ai, session persistante, avatar de bureau transparent,
+// tray, raccourci global Super+M. Aucun identifiant stocké par
+// l'application, connexion par la page officielle uniquement.
 const {
   app,
   BrowserWindow,
@@ -13,9 +10,11 @@ const {
   globalShortcut,
   ipcMain,
   nativeImage,
+  screen,
   session,
   shell,
 } = require('electron');
+const fs = require('fs');
 const path = require('path');
 
 let mainWindow = null;
@@ -24,6 +23,7 @@ let tray = null;
 let quitting = false;
 
 const MUSE_ORIGIN = 'https://muse.ai';
+const positionFile = path.join(app.getPath('userData'), 'avatar-position.json');
 
 function isMuseUrl(url) {
   try {
@@ -31,6 +31,36 @@ function isMuseUrl(url) {
   } catch {
     return false;
   }
+}
+
+function guardNavigation(win) {
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isMuseUrl(url)) return { action: 'allow' };
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!isMuseUrl(url)) {
+      event.preventDefault();
+      shell.openExternal(url);
+    }
+  });
+}
+
+function loadAvatarPosition() {
+  try {
+    const { x, y } = JSON.parse(fs.readFileSync(positionFile, 'utf8'));
+    const visible = screen.getAllDisplays().some(d =>
+      x >= d.bounds.x && x < d.bounds.x + d.bounds.width &&
+      y >= d.bounds.y && y < d.bounds.y + d.bounds.height);
+    return visible ? { x, y } : {};
+  } catch { return {}; }
+}
+
+function saveAvatarPosition() {
+  if (!avatarWindow) return;
+  const [x, y] = avatarWindow.getPosition();
+  try { fs.writeFileSync(positionFile, JSON.stringify({ x, y })); } catch {}
 }
 
 function createMainWindow() {
@@ -52,15 +82,9 @@ function createMainWindow() {
   });
 
   mainWindow.loadURL(MUSE_ORIGIN);
+  guardNavigation(mainWindow);
 
-  // Liens externes : navigateur système, jamais une fenêtre Electron libre.
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isMuseUrl(url)) return { action: 'allow' };
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
-
-  // Fermer masque dans le tray, comme la variante Tauri.
+  // Fermer masque dans le tray.
   mainWindow.on('close', (event) => {
     if (!quitting) {
       event.preventDefault();
@@ -69,8 +93,26 @@ function createMainWindow() {
   });
 }
 
+function createSecondChat() {
+  const win = new BrowserWindow({
+    width: 1000,
+    height: 800,
+    title: 'DebianMya — deuxième discussion',
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition: 'persist:debianmya',
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+    },
+  });
+  win.loadURL(MUSE_ORIGIN);
+  guardNavigation(win);
+}
+
 function createAvatarWindow() {
   avatarWindow = new BrowserWindow({
+    ...loadAvatarPosition(),
     width: 240,
     height: 280,
     frame: false,
@@ -90,10 +132,11 @@ function createAvatarWindow() {
 
   avatarWindow.loadFile(path.join(__dirname, 'src', 'avatar.html'));
 
-  // Menu clic droit natif : ouvrir, masquer, quitter.
+  // Menu clic droit natif : ouvrir, deuxième discussion, masquer, quitter.
   avatarWindow.webContents.on('context-menu', () => {
     Menu.buildFromTemplate([
       { label: 'Ouvrir le chat', click: showMain },
+      { label: 'Ouvrir une deuxième discussion', click: createSecondChat },
       { label: "Masquer l'avatar", click: () => avatarWindow.hide() },
       { type: 'separator' },
       { label: 'Quitter DebianMya', click: quitApp },
@@ -142,37 +185,50 @@ function createTray() {
   tray.on('click', toggleMain);
 }
 
-app.whenReady().then(() => {
-  // Micro et caméra : autorisés uniquement depuis muse.ai, refusés
-  // partout ailleurs. C'est le point qui coinçait en silence sous
-  // WebKitGTK ; Chromium pose la demande proprement.
-  const ses = session.fromPartition('persist:debianmya');
-  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
-    const url = details.requestingUrl || webContents.getURL();
-    const media = permission === 'media';
-    console.log(`[DebianMya] permission ${permission} depuis ${url}`);
-    callback(media && isMuseUrl(url));
-  });
-  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-    if (permission !== 'media') return false;
-    return requestingOrigin === MUSE_ORIGIN;
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    showMain();
+    if (avatarWindow) {
+      avatarWindow.show();
+      avatarWindow.webContents.send('say',
+        "Je suis déjà ouverte, je t'ai ramené ici. Pour faire se challenger deux discussions, clic droit sur moi : Ouvrir une deuxième discussion.");
+    }
   });
 
-  createMainWindow();
-  createAvatarWindow();
-  createTray();
+  app.whenReady().then(() => {
+    // Micro et caméra : autorisés uniquement depuis muse.ai,
+    // refusés partout ailleurs.
+    const ses = session.fromPartition('persist:debianmya');
+    ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+      const url = details.requestingUrl || webContents.getURL();
+      const media = permission === 'media';
+      callback(media && isMuseUrl(url));
+    });
+    ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+      if (permission !== 'media') return false;
+      return requestingOrigin === MUSE_ORIGIN;
+    });
 
-  globalShortcut.register('Super+M', toggleMain);
+    createMainWindow();
+    createAvatarWindow();
+    createTray();
 
-  ipcMain.on('open-main', showMain);
-  ipcMain.on('hide-avatar', () => avatarWindow && avatarWindow.hide());
-  ipcMain.on('quit-app', quitApp);
-  ipcMain.on('move-avatar', (_event, dx, dy) => {
-    if (!avatarWindow) return;
-    const [x, y] = avatarWindow.getPosition();
-    avatarWindow.setPosition(x + dx, y + dy);
+    globalShortcut.register('Super+M', toggleMain);
+
+    ipcMain.on('open-main', showMain);
+    ipcMain.on('hide-avatar', () => avatarWindow && avatarWindow.hide());
+    ipcMain.on('quit-app', quitApp);
+    ipcMain.on('move-avatar', (_event, dx, dy) => {
+      if (!avatarWindow) return;
+      const [x, y] = avatarWindow.getPosition();
+      avatarWindow.setPosition(x + dx, y + dy);
+      saveAvatarPosition();
+    });
   });
-});
+}
 
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => {

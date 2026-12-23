@@ -34,6 +34,6 @@
     "dist": "electron-builder --linux deb AppImage",
     "start": "electron ."
   },
-  "version": "0.1.0",
+  "version": "0.1.1",
   "homepage": "https://devcom81.fr"
 }
